@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#060608">
+<title>同伴コンシェルジュ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600;700;800&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,500&family=Noto+Sans+JP:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#0a0a0c;--night:#101015;--charcoal:#16161b;--raised:#1d1d24;
+  --line:rgba(201,162,75,.22);--line-soft:rgba(255,255,255,.07);
+  --gold:#c9a24b;--gold-soft:#e4cc8a;--gold-deep:#9c7a2e;
+  --bordeaux:#7a1f2b;--bordeaux-soft:#b04353;
+  --cream:#f3ecdf;--muted:#8b8b95;--muted-2:#6a6a73;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;}
+html,body{height:100%;}
+body{
+  background:radial-gradient(900px 600px at 50% -10%,#1a1410 0%,transparent 60%),#060608;
+  font-family:"Noto Sans JP",sans-serif;color:var(--cream);
+  display:flex;align-items:center;justify-content:center;overflow:hidden;
+}
+
+/* ---------- device (mobile-first: full bleed) ---------- */
+.device{position:relative;width:100%;height:100dvh;}
+.notch{display:none;}
+.screens{position:absolute;inset:0;overflow:hidden;}
+
+/* ---------- desktop: phone frame ---------- */
+@media(min-width:480px){
+  body{padding:26px;}
+  .device{
+    width:390px;height:844px;border-radius:46px;
+    background:linear-gradient(180deg,#121217 0%,#0c0c10 100%);
+    border:1px solid rgba(201,162,75,.18);
+    box-shadow:0 2px 0 rgba(255,255,255,.04) inset,0 40px 90px -30px rgba(0,0,0,.9),
+      0 0 0 10px #0c0c0e,0 0 0 11px rgba(201,162,75,.10);
+    overflow:hidden;
+  }
+  .screens{border-radius:46px;}
+  .notch{display:block;position:absolute;top:0;left:50%;transform:translateX(-50%);
+    width:150px;height:30px;background:#070709;border-radius:0 0 18px 18px;z-index:40;}
+}
+
+/* ---------- screen switching ---------- */
+.screen{
+  position:absolute;inset:0;display:flex;flex-direction:column;
+  opacity:0;visibility:hidden;transform:translateY(8px);pointer-events:none;
+  transition:opacity .3s ease,transform .3s ease;
+}
+.screen.active{opacity:1;visibility:visible;transform:none;pointer-events:auto;z-index:2;}
+
+.statusbar{
+  height:46px;display:flex;align-items:center;justify-content:space-between;
+  padding:0 28px;font-size:13px;color:var(--cream);font-weight:500;letter-spacing:.5px;flex:none;
+  padding-top:env(safe-area-inset-top);
+}
+.statusbar{height:calc(46px + env(safe-area-inset-top));}
+.statusbar .icons{display:flex;gap:6px;align-items:center;opacity:.85;}
+.statusbar .icons span{font-size:11px;}
+
+.scroll{flex:1;overflow-y:auto;overflow-x:hidden;padding:8px 22px 14px;-webkit-overflow-scrolling:touch;scrollbar-width:none;}
+.scroll::-webkit-scrollbar{display:none;}
+
+/* header */
+.app-top{display:flex;align-items:center;justify-content:space-between;padding:6px 2px 14px;}
+.app-back{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:var(--gold-soft);cursor:pointer;}
+.app-back:active{transform:scale(.93);}
+.app-title{font-family:"Shippori Mincho",serif;font-size:17px;letter-spacing:3px;color:var(--cream);font-weight:600;}
+.app-dot{width:34px;min-width:34px;height:34px;display:flex;align-items:center;justify-content:center;color:var(--muted-2);font-size:12px;}
+
+.eyebrow{font-family:"Cormorant Garamond",serif;font-style:italic;font-size:13px;letter-spacing:2.5px;text-transform:uppercase;color:var(--gold);display:flex;align-items:center;gap:9px;margin-bottom:9px;}
+.eyebrow::before{content:"";width:18px;height:1px;background:var(--gold);opacity:.7;}
+.sec-title{font-family:"Shippori Mincho",serif;font-size:16px;letter-spacing:1.5px;color:var(--cream);font-weight:600;margin-bottom:13px;}
+.sec-title.mt{margin-top:24px;}
+
+.card{background:linear-gradient(180deg,var(--charcoal),#121217);border:1px solid var(--line-soft);border-radius:16px;padding:16px 17px;}
+.card+.card{margin-top:11px;}
+.hairline{height:1px;background:var(--line);margin:14px 0;opacity:.55;}
+
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;border-radius:14px;font-family:"Noto Sans JP";font-weight:500;letter-spacing:2px;font-size:15px;padding:16px;border:none;cursor:pointer;transition:transform .12s ease;}
+.btn:active{transform:scale(.98);}
+.btn-primary{color:#1a1407;background:linear-gradient(180deg,var(--gold-soft),var(--gold));box-shadow:0 10px 26px -10px rgba(201,162,75,.6),0 1px 0 rgba(255,255,255,.5) inset;}
+.btn-ghost{color:var(--gold-soft);background:transparent;border:1px solid var(--line);letter-spacing:1.5px;font-size:14px;padding:14px;}
+.btn-row{display:flex;gap:10px;}
+.btn-row .btn{font-size:13.5px;letter-spacing:1px;padding:14px;}
+
+/* nav */
+.nav{flex:none;height:74px;background:linear-gradient(180deg,rgba(10,10,13,.4),#0a0a0d 60%);border-top:1px solid var(--line);display:flex;align-items:flex-start;justify-content:space-around;padding:11px 8px 0;padding-bottom:env(safe-area-inset-bottom);}
+.nav{height:calc(74px + env(safe-area-inset-bottom));}
+.nav-item{display:flex;flex-direction:column;align-items:center;gap:5px;color:var(--muted-2);cursor:pointer;flex:1;padding-top:1px;}
+.nav-item:active{opacity:.6;}
+.nav-item span{font-size:9.5px;letter-spacing:1px;font-weight:400;}
+.nav-item svg{width:21px;height:21px;}
+.nav-item.active,.nav-item.active span{color:var(--gold-soft);}
+
+/* segmented */
+.seg{display:flex;gap:7px;flex-wrap:wrap;}
+.seg .opt{flex:1;min-width:0;text-align:center;border:1px solid var(--line-soft);border-radius:11px;padding:11px 4px;font-size:13px;color:var(--muted);background:#121217;letter-spacing:1px;cursor:pointer;transition:transform .12s ease;}
+.seg:not(.seg-static) .opt:active{transform:scale(.96);}
+.seg .opt.on{color:#1a1407;background:linear-gradient(180deg,var(--gold-soft),var(--gold));border-color:transparent;font-weight:500;box-shadow:0 6px 16px -8px rgba(201,162,75,.6);}
+.seg .opt b{display:block;font-size:15px;font-weight:600;}
+.seg .opt small{font-size:10px;opacity:.7;}
+
+/* field */
+.field{margin-bottom:14px;}
+.field .lab{font-size:11px;letter-spacing:1.5px;color:var(--gold);margin-bottom:7px;font-weight:400;display:flex;align-items:center;gap:6px;}
+.field .inp{background:#121217;border:1px solid var(--line-soft);border-radius:12px;padding:13px 14px;font-size:13.5px;color:var(--cream);min-height:46px;display:flex;align-items:center;}
+.field .inp.area{min-height:70px;align-items:flex-start;color:var(--muted);font-weight:300;line-height:1.7;}
+.field .inp.ph{color:var(--muted-2);font-weight:300;}
+
+/* chips */
+.chips{display:flex;flex-wrap:wrap;gap:8px;}
+.chip{border:1px solid var(--line-soft);border-radius:20px;padding:8px 15px;font-size:12.5px;color:var(--muted);letter-spacing:.8px;background:#121217;cursor:pointer;transition:transform .12s ease;}
+.chip:active{transform:scale(.95);}
+.chip.on{border-color:var(--gold);color:var(--gold-soft);background:rgba(201,162,75,.08);}
+
+/* check */
+.check{display:flex;align-items:center;gap:12px;padding:13px 2px;border-bottom:1px solid var(--line-soft);cursor:pointer;}
+.check:last-child{border-bottom:none;}
+.check .box{width:22px;height:22px;border-radius:7px;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:#1a1407;flex:none;transition:transform .12s ease;}
+.check:active .box{transform:scale(.9);}
+.check .box .ck{opacity:0;transition:opacity .15s ease;}
+.check .box.on{background:linear-gradient(180deg,var(--gold-soft),var(--gold));border-color:transparent;}
+.check .box.on .ck{opacity:1;}
+.check .ck-txt{font-size:13.5px;color:var(--cream);letter-spacing:.5px;}
+.check .ck-sub{font-size:10.5px;color:var(--muted-2);margin-top:2px;letter-spacing:.5px;}
+
+/* toggle */
+.toggle{width:42px;height:24px;border-radius:14px;background:linear-gradient(90deg,var(--gold-deep),var(--gold));position:relative;flex:none;cursor:pointer;transition:background .2s ease;}
+.toggle::after{content:"";position:absolute;top:2px;right:2px;width:20px;height:20px;border-radius:50%;background:#fff;transition:all .2s ease;}
+.toggle.off{background:#2a2a30;}
+.toggle.off::after{right:auto;left:2px;background:#6a6a73;}
+
+/* summary */
+.srow{display:flex;justify-content:space-between;align-items:baseline;padding:12px 0;border-bottom:1px solid var(--line-soft);}
+.srow:last-child{border-bottom:none;}
+.srow .k{font-size:12px;color:var(--muted);letter-spacing:1px;}
+.srow .v{font-size:14px;color:var(--cream);letter-spacing:.5px;text-align:right;font-weight:500;}
+.srow .v .en{font-family:"Cormorant Garamond",serif;}
+
+.note{font-size:11px;line-height:1.8;color:var(--muted-2);letter-spacing:.5px;font-weight:300;}
+
+.highlight{background:linear-gradient(180deg,rgba(122,31,43,.18),rgba(122,31,43,.06));border:1px solid rgba(176,67,83,.3);border-radius:14px;padding:14px 16px;}
+.highlight .hl-lab{font-size:10.5px;letter-spacing:2px;color:var(--bordeaux-soft);text-transform:uppercase;font-family:"Cormorant Garamond",serif;font-style:italic;}
+.highlight .hl-v{font-family:"Shippori Mincho",serif;font-size:20px;color:var(--cream);margin-top:4px;letter-spacing:1px;}
+.highlight .hl-v .en{font-family:"Cormorant Garamond",serif;color:var(--gold-soft);}
+
+.idea{display:flex;gap:14px;align-items:flex-start;padding:14px 0;border-bottom:1px solid var(--line-soft);}
+.idea:last-child{border-bottom:none;}
+.idea .num{font-family:"Cormorant Garamond",serif;font-size:22px;color:var(--gold);line-height:1;width:22px;flex:none;font-weight:600;}
+.idea .itxt{font-size:13.5px;color:var(--cream);line-height:1.55;letter-spacing:.3px;}
+.idea.warn .num{color:var(--bordeaux-soft);}
+
+.menu-item{display:flex;justify-content:space-between;align-items:baseline;padding:11px 0;border-bottom:1px dashed var(--line-soft);}
+.menu-item:last-child{border-bottom:none;}
+.menu-item .mi-jp{font-size:13.5px;color:var(--cream);letter-spacing:.5px;}
+.menu-item .mi-it{font-family:"Cormorant Garamond",serif;font-style:italic;font-size:13px;color:var(--muted);}
+.menu-step{font-family:"Cormorant Garamond",serif;font-size:11px;color:var(--gold);letter-spacing:1px;}
+
+.reason{display:flex;gap:10px;align-items:flex-start;margin-bottom:9px;}
+.reason svg{width:15px;height:15px;color:var(--gold);flex:none;margin-top:2px;}
+.reason p{font-size:11.5px;color:var(--muted);line-height:1.6;letter-spacing:.3px;}
+
+.tl{position:relative;padding-left:26px;margin-top:6px;}
+.tl::before{content:"";position:absolute;left:6px;top:6px;bottom:6px;width:1px;background:linear-gradient(180deg,var(--gold),rgba(201,162,75,.15));}
+.tl-item{position:relative;padding:9px 0;display:flex;gap:14px;align-items:baseline;}
+.tl-item::before{content:"";position:absolute;left:-23px;top:14px;width:9px;height:9px;border-radius:50%;background:#0c0c10;border:1px solid var(--gold);}
+.tl-item.now::before{background:var(--gold);box-shadow:0 0 0 4px rgba(201,162,75,.2);}
+.tl-time{font-family:"Cormorant Garamond",serif;font-size:15px;color:var(--gold-soft);width:44px;flex:none;letter-spacing:.5px;}
+.tl-act{font-size:13px;color:var(--cream);letter-spacing:.5px;}
+.tl-item.dim .tl-time{color:var(--muted-2);}
+.tl-item.dim .tl-act{color:var(--muted);}
+
+/* hero / brand */
+.brand{display:flex;flex-direction:column;align-items:center;text-align:center;padding:10px 0 4px;}
+.brand .seal{width:52px;height:52px;border-radius:50%;border:1px solid var(--gold);display:flex;align-items:center;justify-content:center;margin-bottom:14px;font-family:"Cormorant Garamond",serif;font-size:22px;color:var(--gold-soft);background:radial-gradient(circle at 50% 30%,rgba(201,162,75,.18),transparent 70%);}
+.brand .name{font-family:"Shippori Mincho",serif;font-size:23px;letter-spacing:5px;color:var(--cream);font-weight:700;}
+.brand .tag{font-size:11px;color:var(--muted);letter-spacing:1.5px;margin-top:9px;font-weight:300;}
+.hero{position:relative;height:248px;border-radius:20px;margin:18px 0;overflow:hidden;border:1px solid var(--line);background:radial-gradient(120px 160px at 78% 30%,rgba(122,31,43,.55),transparent 70%),radial-gradient(160px 120px at 20% 80%,rgba(201,162,75,.18),transparent 70%),linear-gradient(160deg,#1c1318 0%,#0d0b0e 70%);}
+.hero .h-eye{position:absolute;top:18px;left:18px;font-family:"Cormorant Garamond",serif;font-style:italic;font-size:12px;letter-spacing:2.5px;text-transform:uppercase;color:var(--gold);}
+.hero .h-restaurant{position:absolute;bottom:20px;left:20px;right:20px;}
+.hero .h-restaurant .rn{font-family:"Cormorant Garamond",serif;font-size:25px;letter-spacing:2px;color:var(--cream);}
+.hero .h-restaurant .rs{font-size:10.5px;color:var(--muted);letter-spacing:1.5px;margin-top:3px;}
+.hero .line-art{position:absolute;top:30px;right:24px;opacity:.85;}
+.hero-desc{display:flex;align-items:center;gap:9px;margin:2px 2px 18px;}
+.hero-desc svg{width:15px;height:15px;color:var(--gold);flex:none;}
+.hero-desc p{font-size:11.5px;color:var(--muted);letter-spacing:.5px;line-height:1.5;}
+
+.upload{border:1px dashed var(--line);border-radius:14px;padding:22px;text-align:center;color:var(--muted-2);display:flex;flex-direction:column;align-items:center;gap:9px;cursor:pointer;}
+.upload svg{width:26px;height:26px;color:var(--gold);opacity:.7;}
+.upload p{font-size:12px;letter-spacing:1px;}
+
+.success{display:flex;flex-direction:column;align-items:center;text-align:center;padding:24px 0 6px;}
+.success .ring{width:88px;height:88px;border-radius:50%;border:1px solid var(--gold);display:flex;align-items:center;justify-content:center;margin-bottom:20px;background:radial-gradient(circle,rgba(201,162,75,.16),transparent 70%);animation:pop .5s ease;}
+@keyframes pop{0%{transform:scale(.6);opacity:0;}60%{transform:scale(1.08);}100%{transform:scale(1);opacity:1;}}
+.success .ring svg{width:42px;height:42px;color:var(--gold-soft);}
+.success h2{font-family:"Shippori Mincho",serif;font-size:22px;letter-spacing:3px;color:var(--cream);font-weight:700;}
+.success p{font-size:12px;color:var(--muted);letter-spacing:1px;margin-top:10px;font-weight:300;line-height:1.6;}
+
+.do-next{display:flex;align-items:center;gap:13px;padding:13px 2px;border-bottom:1px solid var(--line-soft);cursor:pointer;}
+.do-next:last-child{border-bottom:none;}
+.do-next:active{opacity:.6;}
+.do-next .di{width:34px;height:34px;border-radius:10px;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:var(--gold-soft);flex:none;}
+.do-next .di svg{width:17px;height:17px;}
+.do-next .dt{font-size:13px;color:var(--cream);letter-spacing:.5px;}
+.do-next .da{margin-left:auto;color:var(--muted-2);}
+
+.ai-say{display:flex;gap:12px;align-items:flex-start;background:linear-gradient(180deg,rgba(201,162,75,.08),transparent);border:1px solid var(--line);border-radius:14px;padding:14px 15px;}
+.ai-say .ai-seal{width:30px;height:30px;border-radius:50%;border:1px solid var(--gold);flex:none;display:flex;align-items:center;justify-content:center;font-family:"Cormorant Garamond",serif;font-size:13px;color:var(--gold-soft);}
+.ai-say p{font-size:12.5px;color:var(--cream);line-height:1.6;letter-spacing:.3px;}
+.ai-say .ai-lab{font-size:9.5px;color:var(--gold);letter-spacing:2px;text-transform:uppercase;font-family:"Cormorant Garamond",serif;font-style:italic;margin-bottom:4px;}
+
+.footmsg{text-align:center;font-size:10.5px;color:var(--muted-2);letter-spacing:1px;line-height:1.7;padding:14px 10px 0;font-weight:300;}
+
+/* toast */
+.toast{position:absolute;left:50%;bottom:96px;transform:translateX(-50%) translateY(10px);background:rgba(20,20,24,.96);border:1px solid var(--line);color:var(--cream);font-size:12px;letter-spacing:1px;padding:11px 18px;border-radius:30px;opacity:0;pointer-events:none;transition:all .3s ease;z-index:60;white-space:nowrap;}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+</style>
+</head>
+<body>
+
+<div class="device">
+  <div class="notch"></div>
+  <div class="screens">
+
+  <!-- ===== STATUSBAR template repeated per screen ===== -->
+
+  <!-- ====== s1 トップ ====== -->
+  <section class="screen active" id="s1">
+    <div class="statusbar"><span>21:08</span><span class="icons"><span>●●●</span><span>5G</span><span>▮</span></span></div>
+    <div class="scroll">
+      <div class="brand">
+        <div class="seal">DC</div>
+        <div class="name">同伴コンシェルジュ</div>
+        <div class="tag">スマートな同伴を、予約から会話まで。</div>
+      </div>
+      <div class="hero">
+        <div class="h-eye">Tonight's Concierge</div>
+        <div class="line-art">
+          <svg width="74" height="112" viewBox="0 0 78 120" fill="none" stroke="#c9a24b" stroke-width="1.1" opacity="0.9">
+            <path d="M20 8 H58 L52 40 Q39 52 39 52 Q39 52 26 40 Z"/>
+            <line x1="39" y1="52" x2="39" y2="92"/><line x1="26" y1="92" x2="52" y2="92"/>
+            <ellipse cx="39" cy="108" rx="26" ry="6"/><path d="M14 108 Q14 96 26 96" opacity="0.5"/>
+          </svg>
+        </div>
+        <div class="h-restaurant"><div class="rn">Quinci CENTRALE</div><div class="rs">上質なイタリアン・個室・夜のテーブル</div></div>
+      </div>
+      <div class="hero-desc">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4"/><circle cx="12" cy="12" r="3.2"/></svg>
+        <p>会話・メニュー・退店時間まで、AIがスマートにサポート</p>
+      </div>
+      <button class="btn btn-primary" data-go="s2">予約する</button>
+      <div style="height:10px"></div>
+      <div class="btn-row">
+        <button class="btn btn-ghost" data-go="s2">おすすめ店舗を見る</button>
+        <button class="btn btn-ghost" data-go="s8">過去の予約</button>
+      </div>
+    </div>
+    <nav class="nav">
+      <div class="nav-item active" data-go="s1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 11l9-7 9 7M5 10v10h14V10"/></svg><span>ホーム</span></div>
+      <div class="nav-item" data-go="s2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 9h16M8 3v4M16 3v4"/></svg><span>予約</span></div>
+      <div class="nav-item" data-go="s4"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></svg><span>AI提案</span></div>
+      <div class="nav-item" data-go="s8"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>履歴</span></div>
+      <div class="nav-item" data-go="s1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>マイページ</span></div>
+    </nav>
+  </section>
+
+  <!-- ====== s2 予約情報入力 ====== -->
+  <section class="screen" id="s2">
+    <div class="statusbar"><span>21:08</span><span class="icons"><span>●●●</span><span>5G</span><span>▮</span></span></div>
+    <div class="scroll">
+      <div class="app-top">
+        <div class="app-back" data-back><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M15 5l-7 7 7 7"/></svg></div>
+        <div class="app-title">予約情報入力</div><div class="app-dot">2/4</div>
+      </div>
+      <div class="card" style="display:flex;align-items:center;gap:13px;">
+        <div style="width:42px;height:42px;border-radius:11px;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-family:'Cormorant Garamond',serif;font-size:18px;color:var(--gold-soft);flex:none;">Q</div>
+        <div><div style="font-family:'Cormorant Garamond',serif;font-size:18px;letter-spacing:1px;color:var(--cream);">Quinci CENTRALE</div><div style="font-size:10.5px;color:var(--muted);letter-spacing:1px;margin-top:2px;">個室イタリアン・銀座</div></div>
+      </div>
+      <div style="height:18px"></div>
+      <div class="seg seg-static" style="margin-bottom:11px;">
+        <div class="opt on"><small>日付</small><b>7/12</b></div>
+        <div class="opt"><small>時間</small><b>18:15</b></div>
+        <div class="opt"><small>人数</small><b>2名</b></div>
+      </div>
+      <div class="eyebrow" style="margin-top:18px;">Stay duration</div>
+      <div class="sec-title">滞在時間</div>
+      <div class="seg"><div class="opt">60分</div><div class="opt">75分</div><div class="opt on">90分</div><div class="opt">120分</div></div>
+      <div class="highlight" style="margin-top:18px;">
+        <div class="hl-lab">Leave by — 退店希望時間</div>
+        <div class="hl-v"><span class="en">19:45</span> までに退店</div>
+      </div>
+      <div class="eyebrow" style="margin-top:20px;">Budget</div>
+      <div class="sec-title">ご予算（おひとり）</div>
+      <div class="seg"><div class="opt">¥10,000</div><div class="opt on">¥15,000</div><div class="opt">¥20,000</div><div class="opt">¥30,000</div></div>
+      <div class="card" style="margin-top:20px;padding:4px 16px;">
+        <div class="check"><div class="box on"><svg class="ck" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12l5 5 9-11"/></svg></div><div><div class="ck-txt">個室希望</div></div></div>
+        <div class="check"><div class="box on"><svg class="ck" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12l5 5 9-11"/></svg></div><div><div class="ck-txt">静かな席希望</div></div></div>
+        <div class="check"><div class="box"><svg class="ck" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12l5 5 9-11"/></svg></div><div><div class="ck-txt">スマート会計希望</div><div class="ck-sub">お相手の前で会計をスマートに</div></div></div>
+      </div>
+      <div style="height:18px"></div>
+      <button class="btn btn-primary" data-go="s3">次へ</button>
+    </div>
+    <nav class="nav">
+      <div class="nav-item" data-go="s1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 11l9-7 9 7M5 10v10h14V10"/></svg><span>ホーム</span></div>
+      <div class="nav-item active" data-go="s2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 9h16M8 3v4M16 3v4"/></svg><span>予約</span></div>
+      <div class="nav-item" data-go="s4"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></svg><span>AI提案</span></div>
+      <div class="nav-item" data-go="s8"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>履歴</span></div>
+      <div class="nav-item" data-go="s1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>マイページ</span></div>
+    </nav>
+  </section>
+
+  <!-- ====== s3 お相手の好み ====== -->
+  <section class="screen" id="s3">
+    <div class="statusbar"><span>21:09</span><span class="icons"><span>●●●</span><span>5G</span><span>▮</span></span></div>
+    <div class="scroll">
+      <div class="app-top">
+        <div class="app-back" data-back><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M15 5l-7 7 7 7"/></svg></div>
+        <div class="app-title">お相手の好み</div><div class="app-dot">3/4</div>
+      </div>
+      <div class="field"><div class="lab">プロフィール</div><div class="inp area ph">落ち着いた雰囲気、旅行好き、ワインは少し飲む…</div></div>
+      <div class="field"><div class="lab">お相手の雰囲気</div>
+        <div class="chips"><div class="chip">明るい</div><div class="chip on">落ち着いている</div><div class="chip on">上品</div><div class="chip">会話好き</div></div>
+      </div>
+      <div style="display:flex;gap:10px;">
+        <div class="field" style="flex:1;"><div class="lab">好きな食べ物</div><div class="inp">魚介・チーズ</div></div>
+        <div class="field" style="flex:1;"><div class="lab">苦手な食べ物</div><div class="inp">パクチー</div></div>
+      </div>
+      <div style="display:flex;gap:10px;">
+        <div class="field" style="flex:1;"><div class="lab">アレルギー</div><div class="inp ph">なし</div></div>
+        <div class="field" style="flex:1;"><div class="lab">お酒</div><div class="seg"><div class="opt">飲む</div><div class="opt on">少し</div><div class="opt">飲まない</div></div></div>
+      </div>
+      <div class="field"><div class="lab">趣味・話題のヒント</div><div class="inp ph">旅行、カフェ巡り、映画…</div></div>
+      <div class="field"><div class="lab"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--gold)" stroke-width="1.6"><rect x="3" y="11" width="18" height="7" rx="2"/><path d="M7 11V8a5 5 0 0110 0v3"/></svg>出勤先までの移動時間</div><div class="inp">タクシーで 10分</div></div>
+      <div class="upload"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M3 17l5-4 4 3 3-2 6 5"/></svg><p>プロフィール画像（任意）</p></div>
+      <div class="hairline"></div>
+      <p class="note">プロフィールや好みをもとに、AIが会話とおすすめメニューを提案します。入力情報は予約のためにのみ使用され、安全に管理されます。</p>
+      <div style="height:16px"></div>
+      <button class="btn btn-primary" data-go="s4">AI提案を見る</button>
+    </div>
+    <nav class="nav">
+      <div class="nav-item" data-go="s1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 11l9-7 9 7M5 10v10h14V10"/></svg><span>ホーム</span></div>
+      <div class="nav-item" data-go="s2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 9h16M8 3v4M16 3v4"/></svg><span>予約</span></div>
+      <div class="nav-item active" data-go="s4"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></svg><span>AI提案</span></div>
+      <div class="nav-item" data-go="s8"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>履歴</span></div>
+      <div class="nav-item" data-go="s1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>マイページ</span></div>
+    </nav>
+  </section>
+
+  <!-- ====== s4 AI会話サポート ====== -->
+  <section class="screen" id="s4">
+    <div class="statusbar"><span>18:22</span><span class="icons"><span>●●●</span><span>5G</span><span>▮</span></span></div>
+    <div class="scroll">
+      <div class="app-top">
+        <div class="app-back" data-back><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M15 5l-7 7 7 7"/></svg></div>
+        <div class="app-title">AI会話サポート</div>
+        <div class="app-dot"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></svg></div>
+      </div>
+      <div class="eyebrow">Topics for tonight</div>
+      <div class="sec-title">今日の会話ネタ</div>
+      <div class="card">
+        <div class="idea"><span class="num">1</span><span class="itxt">最近行って良かったお店はありますか？</span></div>
+        <div class="idea"><span class="num">2</span><span class="itxt">旅行はお好きですか？</span></div>
+        <div class="idea"><span class="num">3</span><span class="itxt">イタリアンでは何がお好きですか？</span></div>
+      </div>
+      <div class="eyebrow" style="margin-top:22px;">A gentle compliment</div>
+      <div class="sec-title">自然な褒め方</div>
+      <div class="card">
+        <div class="idea"><span class="num" style="color:var(--gold-soft)">＂</span><span class="itxt">今日の雰囲気、とても素敵ですね</span></div>
+        <div class="idea"><span class="num" style="color:var(--gold-soft)">＂</span><span class="itxt">落ち着いた感じが、このお店に合っていますね</span></div>
+      </div>
+      <div class="eyebrow" style="margin-top:22px;color:var(--bordeaux-soft)">Better to avoid</div>
+      <div class="sec-title">避けた方がよい話題</div>
+      <div class="card" style="border-color:rgba(176,67,83,.22);">
+        <div class="idea warn"><span class="num">×</span><span class="itxt">重い仕事の愚痴</span></div>
+        <div class="idea warn"><span class="num">×</span><span class="itxt">過去の恋愛話</span></div>
+        <div class="idea warn"><span class="num">×</span><span class="itxt">プライベートに踏み込みすぎる話</span></div>
+      </div>
+      <div style="height:18px"></div>
+      <div class="btn-row">
+        <button class="btn btn-ghost" data-toast="会話ネタを更新しました">会話をもっと見る</button>
+        <button class="btn btn-primary" style="letter-spacing:1px;" data-go="s5">おすすめメニューへ</button>
+      </div>
+    </div>
+    <nav class="nav">
+      <div class="nav-item" data-go="s1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 11l9-7 9 7M5 10v10h14V10"/></svg><span>ホーム</span></div>
+      <div class="nav-item" data-go="s2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 9h16M8 3v4M16 3v4"/></svg><span>予約</span></div>
+      <div class="nav-item active" data-go="s4"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></svg><span>AI提案</span></div>
+      <div class="nav-item" data-go="s8"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>履歴</span></div>
+      <div class="nav-item" data-go="s1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>マイページ</span></div>
+    </nav>
+  </section>
+
+  <!-- ====== s5 おすすめメニュー ====== -->
+  <section class="screen" id="s5">
+    <div class="statusbar"><span>18:24</span><span class="icons"><span>●●●</span><span>5G</span><span>▮</span></span></div>
+    <div class="scroll">
+      <div class="app-top">
+        <div class="app-back" data-back><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M15 5l-7 7 7 7"/></svg></div>
+        <div class="app-title">おすすめメニュー</div><div class="app-dot"></div>
+      </div>
+      <div class="eyebrow">AI Course Proposal</div>
+      <div class="sec-title">90分・ご予算¥15,000 でのおすすめ</div>
+      <div class="card">
+        <div class="menu-item"><div><div class="menu-step">aperitivo</div><div class="mi-jp">乾杯ドリンク</div></div><div class="mi-it">Spumante</div></div>
+        <div class="menu-item"><div><div class="menu-step">antipasto</div><div class="mi-jp">前菜盛り合わせ</div></div><div class="mi-it">Antipasto Misto</div></div>
+        <div class="menu-item"><div><div class="menu-step">primo</div><div class="mi-jp">季節のパスタ</div></div><div class="mi-it">Pasta di Stagione</div></div>
+        <div class="menu-item"><div><div class="menu-step">secondo</div><div class="mi-jp">メイン料理</div></div><div class="mi-it">Secondo Piatto</div></div>
+        <div class="menu-item"><div><div class="menu-step">dolce</div><div class="mi-jp">軽いデザート</div></div><div class="mi-it">Dolce Leggero</div></div>
+      </div>
+      <div class="card" style="margin-top:13px;">
+        <div class="reason"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><p>会話を楽しみながら、退店時間に間に合いやすい構成です</p></div>
+        <div class="reason"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 12l5 5 9-11"/></svg><p>苦手食材（パクチー）を避けた内容です</p></div>
+        <div class="reason"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 22h8M12 2v6M7 4h10l-1 5a4 4 0 01-8 0z"/></svg><p>ワインと合わせやすいメニューです</p></div>
+      </div>
+      <div class="sec-title mt">ワイン提案</div>
+      <div class="seg"><div class="opt on">グラス白</div><div class="opt">グラス赤</div><div class="opt">ノンアル</div></div>
+      <div style="height:18px"></div>
+      <button class="btn btn-primary" data-go="s6">このプランで予約する</button>
+      <div style="height:10px"></div>
+      <button class="btn btn-ghost" data-toast="別プランを読み込みました">別プランを見る</button>
+    </div>
+    <nav class="nav">
+      <div class="nav-item" data-go="s1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 11l9-7 9 7M5 10v10h14V10"/></svg><span>ホーム</span></div>
+      <div class="nav-item" data-go="s2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 9h16M8 3v4M16 3v4"/></svg><span>予約</span></div>
+      <div class="nav-item active" data-go="s4"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></svg><span>AI提案</span></div>
+      <div class="nav-item" data-go="s8"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>履歴</span></div>
+      <div class="nav-item" data-go="s1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>マイページ</span></div>
+    </nav>
+  </section>
+
+  <!-- ====== s6 予約確認 ====== -->
+  <section class="screen" id="s6">
+    <div class="statusbar"><span>18:25</span><span class="icons"><span>●●●</span><span>5G</span><span>▮</span></span></div>
+    <div class="scroll">
+      <div class="app-top">
+        <div class="app-back" data-back><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M15 5l-7 7 7 7"/></svg></div>
+        <div class="app-title">予約確認</div><div class="app-dot">4/4</div>
+      </div>
+      <div class="card">
+        <div class="srow"><span class="k">店舗</span><span class="v"><span class="en">Quinci CENTRALE</span></span></div>
+        <div class="srow"><span class="k">予約日時</span><span class="v"><span class="en">7/12</span> 18:15</span></div>
+        <div class="srow"><span class="k">人数</span><span class="v">2名</span></div>
+        <div class="srow"><span class="k">滞在時間</span><span class="v">90分</span></div>
+        <div class="srow"><span class="k">退店希望</span><span class="v" style="color:var(--gold-soft)"><span class="en">19:45</span></span></div>
+        <div class="srow"><span class="k">席タイプ</span><span class="v">個室希望</span></div>
+        <div class="srow"><span class="k">コース</span><span class="v">AIおすすめコース</span></div>
+        <div class="srow"><span class="k">会計方法</span><span class="v">スマート会計／事前決済</span></div>
+      </div>
+      <div class="card" style="margin-top:13px;padding:4px 16px;">
+        <div class="check" style="border-bottom:1px solid var(--line-soft);cursor:default;"><div><div class="ck-txt">退店15分前通知</div><div class="ck-sub">19:30 にそっとお知らせ</div></div><div class="toggle" style="margin-left:auto;"></div></div>
+        <div class="check" style="cursor:default;"><div><div class="ck-txt">タクシー案内</div><div class="ck-sub">出勤先まで手配をサポート</div></div><div class="toggle" style="margin-left:auto;"></div></div>
+      </div>
+      <div style="height:18px"></div>
+      <button class="btn btn-primary" data-go="s7">予約を確定する</button>
+      <div class="footmsg">ご予約ありがとうございました。<br>スマートな同伴をサポートします。</div>
+    </div>
+    <nav class="nav">
+      <div class="nav-item" data-go="s1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 11l9-7 9 7M5 10v10h14V10"/></svg><span>ホーム</span></div>
+      <div class="nav-item active" data-go="s2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 9h16M8 3v4M16 3v4"/></svg><span>予約</span></div>
+      <div class="nav-item" data-go="s4"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></svg><span>AI提案</span></div>
+      <div class="nav-item" data-go="s8"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>履歴</span></div>
+      <div class="nav-item" data-go="s1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>マイページ</span></div>
+    </nav>
+  </section>
+
+  <!-- ====== s7 予約完了 ====== -->
+  <section class="screen" id="s7">
+    <div class="statusbar"><span>18:25</span><span class="icons"><span>●●●</span><span>5G</span><span>▮</span></span></div>
+    <div class="scroll">
+      <div class="success">
+        <div class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 12l5 5 11-13"/></svg></div>
+        <h2>予約が完了しました</h2>
+        <p>スマートな同伴を、<br>AIが最後までサポートします。</p>
+      </div>
+      <div class="card" style="margin-top:6px;">
+        <div style="font-family:'Cormorant Garamond',serif;font-size:19px;letter-spacing:1px;color:var(--cream);margin-bottom:10px;">Quinci CENTRALE</div>
+        <div class="srow"><span class="k">日時</span><span class="v"><span class="en">7/12</span> 18:15</span></div>
+        <div class="srow"><span class="k">人数 / 滞在</span><span class="v">2名・90分</span></div>
+        <div class="srow"><span class="k">退店希望</span><span class="v" style="color:var(--gold-soft)"><span class="en">19:45</span></span></div>
+      </div>
+      <div class="sec-title mt">次にできること</div>
+      <div class="card" style="padding:4px 16px;">
+        <div class="do-next" data-go="s4"><div class="di"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg></div><div class="dt">会話ネタを確認する</div><div class="da"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 5l7 7-7 7"/></svg></div></div>
+        <div class="do-next" data-go="s5"><div class="di"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 3h14M7 3v6a5 5 0 0010 0V3M12 14v7M8 21h8"/></svg></div><div class="dt">メニュー提案を確認する</div><div class="da"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 5l7 7-7 7"/></svg></div></div>
+        <div class="do-next" data-go="s8"><div class="di"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="11" width="18" height="7" rx="2"/><path d="M5 11l2-5h10l2 5M7 18v2M17 18v2"/></svg></div><div class="dt">タクシー案内を見る</div><div class="da"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 5l7 7-7 7"/></svg></div></div>
+        <div class="do-next" data-toast="LINEで共有しました"><div class="di"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 4h16v12H7l-3 3z"/></svg></div><div class="dt">予約をLINEで共有する</div><div class="da"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 5l7 7-7 7"/></svg></div></div>
+      </div>
+      <div style="height:18px"></div>
+      <div class="btn-row">
+        <button class="btn btn-primary" style="letter-spacing:1px;" data-go="s4">AI提案を見る</button>
+        <button class="btn btn-ghost" data-toast="予約内容を共有しました">予約内容を共有</button>
+      </div>
+    </div>
+    <nav class="nav">
+      <div class="nav-item active" data-go="s1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 11l9-7 9 7M5 10v10h14V10"/></svg><span>ホーム</span></div>
+      <div class="nav-item" data-go="s2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 9h16M8 3v4M16 3v4"/></svg><span>予約</span></div>
+      <div class="nav-item" data-go="s4"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></svg><span>AI提案</span></div>
+      <div class="nav-item" data-go="s8"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>履歴</span></div>
+      <div class="nav-item" data-go="s1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>マイページ</span></div>
+    </nav>
+  </section>
+
+  <!-- ====== s8 当日サポート ====== -->
+  <section class="screen" id="s8">
+    <div class="statusbar"><span>18:14</span><span class="icons"><span>●●●</span><span>5G</span><span>▮</span></span></div>
+    <div class="scroll">
+      <div class="app-top">
+        <div class="app-back" data-back><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M15 5l-7 7 7 7"/></svg></div>
+        <div class="app-title">本日の同伴サポート</div><div class="app-dot"></div>
+      </div>
+      <div class="card" style="background:linear-gradient(160deg,#1c1318,#0d0b0e);border-color:var(--line);">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;">
+          <div style="font-family:'Cormorant Garamond',serif;font-size:19px;letter-spacing:1px;color:var(--cream);">Quinci CENTRALE</div>
+          <div style="font-size:10px;letter-spacing:2px;color:var(--gold);font-family:'Cormorant Garamond',serif;font-style:italic;">Tonight</div>
+        </div>
+        <div class="hairline" style="margin:12px 0;"></div>
+        <div style="display:flex;justify-content:space-between;">
+          <div><div style="font-size:10px;color:var(--muted);letter-spacing:1px;">開始</div><div style="font-family:'Cormorant Garamond',serif;font-size:18px;color:var(--cream);">18:15</div></div>
+          <div><div style="font-size:10px;color:var(--muted);letter-spacing:1px;">退店予定</div><div style="font-family:'Cormorant Garamond',serif;font-size:18px;color:var(--gold-soft);">19:45</div></div>
+          <div><div style="font-size:10px;color:var(--muted);letter-spacing:1px;">出勤先まで</div><div style="font-family:'Cormorant Garamond',serif;font-size:18px;color:var(--cream);">Taxi 10′</div></div>
+        </div>
+      </div>
+      <div class="sec-title mt">本日のタイムライン</div>
+      <div class="card">
+        <div class="tl">
+          <div class="tl-item now"><span class="tl-time">18:15</span><span class="tl-act">入店</span></div>
+          <div class="tl-item"><span class="tl-time">18:20</span><span class="tl-act">乾杯</span></div>
+          <div class="tl-item"><span class="tl-time">18:35</span><span class="tl-act">前菜</span></div>
+          <div class="tl-item"><span class="tl-time">18:55</span><span class="tl-act">パスタ</span></div>
+          <div class="tl-item"><span class="tl-time">19:15</span><span class="tl-act">メイン</span></div>
+          <div class="tl-item dim"><span class="tl-time">19:30</span><span class="tl-act">会計準備</span></div>
+          <div class="tl-item dim"><span class="tl-time">19:35</span><span class="tl-act">タクシー手配</span></div>
+          <div class="tl-item dim"><span class="tl-time">19:45</span><span class="tl-act">退店</span></div>
+        </div>
+      </div>
+      <div class="ai-say" style="margin-top:14px;">
+        <div class="ai-seal">AI</div>
+        <div><div class="ai-lab">Concierge note</div><p>本日は落ち着いた会話を意識すると、好印象につながります。</p></div>
+      </div>
+      <div style="height:16px"></div>
+      <div class="btn-row">
+        <button class="btn btn-ghost" data-go="s4">会話ネタ</button>
+        <button class="btn btn-ghost" data-toast="タクシーを確認しています">タクシー</button>
+        <button class="btn btn-ghost" data-toast="店舗に発信します">店舗に連絡</button>
+      </div>
+    </div>
+    <nav class="nav">
+      <div class="nav-item" data-go="s1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 11l9-7 9 7M5 10v10h14V10"/></svg><span>ホーム</span></div>
+      <div class="nav-item" data-go="s2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 9h16M8 3v4M16 3v4"/></svg><span>予約</span></div>
+      <div class="nav-item" data-go="s4"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></svg><span>AI提案</span></div>
+      <div class="nav-item active" data-go="s8"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>履歴</span></div>
+      <div class="nav-item" data-go="s1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>マイページ</span></div>
+    </nav>
+  </section>
+
+  </div><!-- /screens -->
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+(function(){
+  var cur='s1', stack=[];
+  function show(id){
+    document.querySelectorAll('.screen').forEach(function(s){
+      var a=s.id===id; s.classList.toggle('active',a);
+      if(a){var sc=s.querySelector('.scroll'); if(sc) sc.scrollTop=0;}
+    });
+    cur=id;
+  }
+  function go(id){ if(!id||id===cur) return; stack.push(cur); show(id); }
+  function back(){ if(stack.length){ show(stack.pop()); } else { show('s1'); } }
+
+  var toastEl=document.getElementById('toast'), tT;
+  function toast(msg){ toastEl.textContent=msg; toastEl.classList.add('show'); clearTimeout(tT); tT=setTimeout(function(){toastEl.classList.remove('show');},1600); }
+
+  document.addEventListener('click',function(e){
+    var g=e.target.closest('[data-go]'); if(g){ go(g.getAttribute('data-go')); return; }
+    var b=e.target.closest('[data-back]'); if(b){ back(); return; }
+    var t=e.target.closest('[data-toast]'); if(t){ toast(t.getAttribute('data-toast')); return; }
+
+    var opt=e.target.closest('.opt');
+    if(opt){ var seg=opt.parentElement;
+      if(seg&&seg.classList.contains('seg')&&!seg.classList.contains('seg-static')){
+        seg.querySelectorAll('.opt').forEach(function(o){o.classList.remove('on');}); opt.classList.add('on'); return; }
+    }
+    var chip=e.target.closest('.chip'); if(chip){ chip.classList.toggle('on'); return; }
+    var chk=e.target.closest('.check'); if(chk){ var box=chk.querySelector('.box'); if(box) box.classList.toggle('on'); return; }
+    var tg=e.target.closest('.toggle'); if(tg){ tg.classList.toggle('off'); return; }
+  });
+
+  // hardware-ish back support
+  window.addEventListener('keydown',function(e){ if(e.key==='Backspace'){e.preventDefault();back();} });
+})();
+</script>
+</body>
+</html>
